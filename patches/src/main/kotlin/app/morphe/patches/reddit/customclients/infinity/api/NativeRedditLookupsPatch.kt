@@ -101,14 +101,6 @@ internal val infinityLookupTransportPatch = patch(default = false) {
             addInstructions(0, "iget-boolean p0, p0, $cancelField\nreturn p0")
             realCall.methods.add(this)
         }
-        currentMethod(realCall, classDefBy(realCall.type).methods.single {
-            it.name == callDoneSignature.name && it.parameterTypes == callDoneSignature.parameterTypes
-        }).addInstructions(0, """
-            if-eqz p3, :response_open
-            invoke-static/range {p1 .. p1}, $HOOK->finishExchange($OBJECT)V
-            :response_open
-            nop
-        """.trimIndent())
         val requestType = classDefBy(request)
         val requestConstructor = requestType.methods.single {
             it.name == "<init>" && it.parameterTypes.size == 5 &&
@@ -377,7 +369,9 @@ internal val infinityLookupTransportPatch = patch(default = false) {
             return-object p0
         """)
 
-        // CallServer runs once per actual exchange, including retries and redirects.
+        // CallServer runs once per actual exchange, including retries and redirects. It returns once the
+        // response headers arrive, so the throttle permit is released there rather than when the body
+        // completes: a body the app never closes would otherwise hold its permit forever.
         val owner = mutableClassDefBy(callServer.definingClass)
         val method = currentMethod(owner, callServer)
         val native = copyPrivateMethod(owner, method, "patchedditCallServer")
@@ -396,17 +390,14 @@ internal val infinityLookupTransportPatch = patch(default = false) {
                 :network_start
                 invoke-direct {p0, p1}, $native
                 move-result-object v1
-                iget v2, v1, $status
-                const/16 v3, 0x65
-                if-ne v2, v3, :handled
+                :network_end
                 invoke-static {v0}, $HOOK->finishExchange($OBJECT)V
-                :handled
                 return-object v1
                 :network_failure
                 move-exception v1
                 invoke-static {v0}, $HOOK->finishExchange($OBJECT)V
                 throw v1
-                .catchall {:network_start .. :network_failure} :network_failure
+                .catchall {:network_start .. :network_end} :network_failure
             """.trimIndent())
         }
         owner.methods.remove(method)
