@@ -99,14 +99,39 @@ public class HttpRequestHookTest {
             assertEquals("Canceled", pending.get(1, TimeUnit.SECONDS).getMessage());
 
             var next = worker.submit(() -> limiter.enter("oauth.reddit.com", () -> false));
-            try (ResponseBody ignored = RedditThrottlingInterceptor.track(
-                    ResponseBody.create("reply", TEXT), active.get(0))) {
-                assertThrows(TimeoutException.class, () -> next.get(100, TimeUnit.MILLISECONDS));
-            }
+            assertThrows(TimeoutException.class, () -> next.get(100, TimeUnit.MILLISECONDS));
+            active.get(0).close();
             next.get(1, TimeUnit.SECONDS).close();
         } finally {
             active.forEach(RedditNetworkThrottle.Permit::close);
             worker.shutdownNow();
+        }
+    }
+
+    @Test
+    public void releasesTheActiveLimitWhenAResponseIsAbandonedWithoutClosingItsBody() throws Exception {
+        // Apps may drop a response without closing it; OkHttp only logs a leak and reclaims it on GC.
+        // The throttle must not lose a slot forever when that happens.
+        RedditNetworkThrottle limiter = new RedditNetworkThrottle();
+        OkHttpClient client = new OkHttpClient.Builder()
+                .addInterceptor(new RedditThrottlingInterceptor(limiter))
+                .addInterceptor(chain -> response(chain.request(), "listing"))
+                .build();
+        Request request = new Request.Builder().url("https://oauth.reddit.com/r/all/hot").build();
+        List<Response> abandoned = new ArrayList<>();
+        for (int i = 0; i < 20; i++) abandoned.add(client.newCall(request).execute());
+
+        var next = client.newCall(request);
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            var pending = worker.submit(next::execute);
+            try (Response response = pending.get(2, TimeUnit.SECONDS)) {
+                assertEquals("listing", response.body().string());
+            }
+        } finally {
+            next.cancel();
+            worker.shutdownNow();
+            abandoned.forEach(Response::close);
         }
     }
 
