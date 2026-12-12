@@ -1,3 +1,10 @@
+## [2.6.2](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.1...v2.6.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* Release Reddit throttle permits when response headers arrive ([f341715](https://github.com/Alexander-Alvarado/patcheddit/commit/f3417157855827ce50579582670c97bfbb25a0b9))
+
 ## [2.6.1](https://github.com/wchill/patcheddit/compare/v2.6.0...v2.6.1) (2026-12-03)
 
 
