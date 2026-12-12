@@ -16,6 +16,9 @@ jobs:
       id-token: write
       attestations: write
     runs-on: ubuntu-latest
+    env:
+      # Read-only token for the MorpheApp plugin registry; publishing still uses GITHUB_TOKEN.
+      MORPHE_REGISTRY_TOKEN: ${{ secrets.MORPHE_REGISTRY_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6

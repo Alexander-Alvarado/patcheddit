@@ -10,7 +10,12 @@ pluginManagement {
             url = uri("https://maven.pkg.github.com/MorpheApp/registry")
             credentials {
                 username = providers.gradleProperty("gpr.user").getOrElse(System.getenv("GITHUB_ACTOR"))
-                password = providers.gradleProperty("gpr.key").getOrElse(System.getenv("GITHUB_TOKEN"))
+                // GITHUB_TOKEN in a fork's workflow cannot read MorpheApp's packages, so prefer a
+                // dedicated read:packages token when one is provided. Unset secrets arrive as "".
+                password = providers.gradleProperty("gpr.key").getOrElse(
+                    System.getenv("MORPHE_REGISTRY_TOKEN")?.takeIf { it.isNotEmpty() }
+                        ?: System.getenv("GITHUB_TOKEN")
+                )
             }
         }
         // Obtain baksmali/smali from source builds - https://github.com/iBotPeaches/smali
