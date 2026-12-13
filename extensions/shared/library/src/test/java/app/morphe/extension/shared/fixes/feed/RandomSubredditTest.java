@@ -136,7 +136,8 @@ public class RandomSubredditTest {
             URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, (uri, token, agent, timeout) -> {
                 String query = uri.getRawQuery();
                 if (!query.endsWith("&q=nsfw")) return listing();
-                assertTrue(query.contains("limit=100"));
+                // Each entry carries the full sidebar; 100-entry pages exceed the response size cap on device.
+                assertTrue(query.contains("limit=50&"));
                 String after = SafeRedirects.query(uri, "after");
                 return pages.get(after == null ? "" : after);
             });
