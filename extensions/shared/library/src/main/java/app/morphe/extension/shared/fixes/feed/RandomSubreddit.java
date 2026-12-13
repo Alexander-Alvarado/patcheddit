@@ -320,7 +320,9 @@ public final class RandomSubreddit {
     }
 
     private static boolean validName(String name) {
-        return NAME.matcher(name).matches() && !name.matches("(?i)random|randnsfw|all|popular|friends|mod");
+        // u_ names are user profile pages, not communities.
+        return NAME.matcher(name).matches() && !name.regionMatches(true, 0, "u_", 0, 2)
+                && !name.matches("(?i)random|randnsfw|all|popular|friends|mod");
     }
 
     private static Candidate candidate(JSONObject data, boolean adult, boolean restrictSize) {
@@ -329,7 +331,8 @@ public final class RandomSubreddit {
                 || !"public".equals(data.optString("subreddit_type"))) return null;
         String name = data.optString("display_name");
         int size = data.optInt("subscribers", -1);
-        if (!validName(name) || restrictSize && (size < 50 || size > 100_000)) return null;
+        // Mature search results are mostly large communities; a 100k cap left only a few to rotate through.
+        if (!validName(name) || restrictSize && (size < 50 || !adult && size > 100_000)) return null;
         return new Candidate(name, size);
     }
 

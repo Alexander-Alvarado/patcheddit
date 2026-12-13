@@ -147,6 +147,31 @@ public class RandomSubredditTest {
     }
 
     @Test
+    public void matureRandomAcceptsLargeCommunitiesBecauseMostMatureSearchResultsAreLarge() throws Exception {
+        // With a 100k cap only three mature communities ever passed, so Random NSFW repeated them.
+        URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
+        URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, (uri, token, agent, timeout) ->
+                listing(community("LargeMature", 2_000_000, true, "public"),
+                        community("TooTinyMature", 49, true, "public")));
+        assertEquals("/r/LargeMature/.json", selected.getPath());
+    }
+
+    @Test
+    public void neverPicksUserProfilePages() throws Exception {
+        URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
+        for (URI route : List.of(nsfw, RANDOM)) {
+            boolean adult = route == nsfw;
+            for (int tap = 0; tap < 3; tap++) {
+                String community = (adult ? "MatureCommunity" : "Community") + tap;
+                URI selected = resolver.rewrite(route, TOKEN, null, false, false, (uri, token, agent, timeout) ->
+                        listing(community("u_fixtureprofile", 500, adult, "public"),
+                                community(community, 600, adult, "public")));
+                assertFalse(selected.getPath(), selected.getPath().toLowerCase().contains("/r/u_"));
+            }
+        }
+    }
+
+    @Test
     public void matureRandomFallsBackToTopicSeedsWhenTheDirectSearchHasNothingNew() throws Exception {
         URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
         List<String> queries = new ArrayList<>();
