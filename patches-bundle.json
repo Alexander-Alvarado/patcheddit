@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T21:51:09",
-  "description": "## [2.6.10](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.9...v2.6.10) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Widen the Random NSFW pool and skip user profile pages ([51b7c14](https://github.com/Alexander-Alvarado/patcheddit/commit/51b7c1443d09646a5c33810e481a1ff45879d669))",
-  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.10/patches-2.6.10.mpp",
-  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.10/patches-2.6.10.mpp.asc",
-  "version": "2.6.10"
+  "created_at": "2026-12-13T22:19:17",
+  "description": "# [2.7.0](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.10...v2.7.0) (2026-12-13)\n\n\n### Features\n\n* **random:** Log Random requests seen by the Infinity hook ([057c3c4](https://github.com/Alexander-Alvarado/patcheddit/commit/057c3c49ac03c02e0c6f260ad343db64e7a59103))",
+  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.7.0/patches-2.7.0.mpp",
+  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.7.0/patches-2.7.0.mpp.asc",
+  "version": "2.7.0"
 }

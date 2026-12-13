@@ -1,3 +1,10 @@
+# [2.7.0](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.10...v2.7.0) (2026-12-13)
+
+
+### Features
+
+* **random:** Log Random requests seen by the Infinity hook ([057c3c4](https://github.com/Alexander-Alvarado/patcheddit/commit/057c3c49ac03c02e0c6f260ad343db64e7a59103))
+
 ## [2.6.10](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.9...v2.6.10) (2026-12-13)
 
 
