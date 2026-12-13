@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T20:39:21",
-  "description": "## [2.6.6](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.5...v2.6.6) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Fall back to a cookie-free client when the app installs Java cookies ([f81915d](https://github.com/Alexander-Alvarado/patcheddit/commit/f81915d5d15f12ca878c6960789900f3e5c5d990))",
-  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.6/patches-2.6.6.mpp",
-  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.6/patches-2.6.6.mpp.asc",
-  "version": "2.6.6"
+  "created_at": "2026-12-13T20:58:34",
+  "description": "## [2.6.7](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.6...v2.6.7) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Find NSFW communities for Random NSFW ([173732a](https://github.com/Alexander-Alvarado/patcheddit/commit/173732ac8223a015b09733d58c5d89bd082962db))",
+  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.7/patches-2.6.7.mpp",
+  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.7/patches-2.6.7.mpp.asc",
+  "version": "2.6.7"
 }

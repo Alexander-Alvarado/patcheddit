@@ -1,3 +1,10 @@
+## [2.6.7](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.6...v2.6.7) (2026-12-13)
+
+
+### Bug Fixes
+
+* **random:** Find NSFW communities for Random NSFW ([173732a](https://github.com/Alexander-Alvarado/patcheddit/commit/173732ac8223a015b09733d58c5d89bd082962db))
+
 ## [2.6.6](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.5...v2.6.6) (2026-12-13)
 
 
