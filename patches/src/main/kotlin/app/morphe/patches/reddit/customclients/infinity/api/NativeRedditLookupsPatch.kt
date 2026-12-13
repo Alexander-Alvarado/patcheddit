@@ -16,6 +16,7 @@ import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patches.reddit.customclients.AppCompatibility
 import app.morphe.patches.reddit.customclients.ExtensionPatches
@@ -378,28 +379,8 @@ internal val infinityLookupTransportPatch = patch(default = false) {
         val requestField = chain.fields.single { it.type == request }
         val exchangeField = chain.fields.single { it.type == exchangeType }
         val callField = chain.fields.single { it.type == realCall.type }
-        val wrapper = ImmutableMethod(owner.type, method.name, method.parameters, response, method.accessFlags,
-            method.annotations, method.hiddenApiRestrictions, MutableMethodImplementation(6)).toMutable().apply {
-            addInstructions(0, """
-                move-object v2, p1
-                check-cast v2, ${chain.type}
-                iget-object v0, v2, $exchangeField
-                iget-object v1, v2, $requestField
-                iget-object v2, v2, $callField
-                invoke-static {v0, v1, v2}, $HOOK->startExchange($OBJECT$OBJECT$OBJECT)V
-                :network_start
-                invoke-direct {p0, p1}, $native
-                move-result-object v1
-                :network_end
-                invoke-static {v0}, $HOOK->finishExchange($OBJECT)V
-                return-object v1
-                :network_failure
-                move-exception v1
-                invoke-static {v0}, $HOOK->finishExchange($OBJECT)V
-                throw v1
-                .catchall {:network_start .. :network_end} :network_failure
-            """.trimIndent())
-        }
+        val wrapper = callServerWrapper(method, native, chain.type,
+            "$exchangeField", "$requestField", "$callField")
         owner.methods.remove(method)
         owner.methods.add(wrapper)
 
@@ -422,4 +403,35 @@ internal val infinityLookupTransportPatch = patch(default = false) {
         """.trimIndent())
         entry.addInstruction(index + 2, "check-cast v${result.registerA}, $response")
     }
+}
+
+internal fun callServerWrapper(
+    method: Method, native: Method, chainType: String,
+    exchangeField: String, requestField: String, callField: String,
+): MutableMethod = ImmutableMethod(method.definingClass, method.name, method.parameters, method.returnType,
+    method.accessFlags, method.annotations, method.hiddenApiRestrictions, MutableMethodImplementation(6)).toMutable().apply {
+    addInstructions(0, """
+        move-object v2, p1
+        check-cast v2, $chainType
+        iget-object v0, v2, $exchangeField
+        iget-object v1, v2, $requestField
+        iget-object v2, v2, $callField
+        invoke-static {v0, v1, v2}, $HOOK->startExchange($OBJECT$OBJECT$OBJECT)V
+        invoke-direct {p0, p1}, $native
+        move-result-object v1
+        invoke-static {v0}, $HOOK->finishExchange($OBJECT)V
+        return-object v1
+        move-exception v1
+        invoke-static {v0}, $HOOK->finishExchange($OBJECT)V
+        throw v1
+    """.trimIndent())
+    // Inline smali insertion copies instructions, not try blocks, so a .catchall directive in the text
+    // above would be dropped. Without this handler every failed or canceled exchange leaks its permit.
+    val code = implementation!!
+    val instructions = code.instructions
+    val nativeCall = instructions.indexOfFirst { it.getReference<MethodReference>()?.toString() == native.toString() }
+    val handler = instructions.indexOfFirst { it.opcode == Opcode.MOVE_EXCEPTION }
+    check(nativeCall >= 0 && instructions[nativeCall + 1].opcode == Opcode.MOVE_RESULT_OBJECT && handler > nativeCall + 1)
+    code.addCatch(code.newLabelForIndex(nativeCall), code.newLabelForIndex(nativeCall + 2),
+        code.newLabelForIndex(handler))
 }
