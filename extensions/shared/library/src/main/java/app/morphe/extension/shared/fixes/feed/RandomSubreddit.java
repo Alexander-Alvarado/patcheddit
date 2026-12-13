@@ -57,6 +57,9 @@ public final class RandomSubreddit {
     private static final String MATURE_SEED = "nsfw";
     // Relevance order is stable, so one page of the mature search gives the same few picks every time.
     private static final int MATURE_PAGES = 3;
+    // Reddit replaces some explicit posts for third-party apps with a placeholder post from this subreddit.
+    // Infinity opens the subreddit of the newest post it receives, so such picks land on the placeholder.
+    private static final int PLACEHOLDER_CHECKS = 3;
     private static final Pattern LISTING_CURSOR = Pattern.compile("t5_[a-z0-9]{1,16}");
     private static final int TIMEOUT_MS = 5500;
     private static final int ATTEMPTS = 4;
@@ -288,7 +291,7 @@ public final class RandomSubreddit {
                         // Pick from every page of the mature search, not just the first.
                         if (paging) continue;
                     }
-                    String name = select(candidates, false);
+                    String name = pick(candidates, false, adult, transport, reddit, bearer, userAgent, deadline);
                     if (name != null) return replace(original, match, name);
                 } catch (IOException failure) {
                     lastFailure = failure;
@@ -296,9 +299,23 @@ public final class RandomSubreddit {
                     if (System.nanoTime() >= deadline) break;
                 }
             }
-            String fallback = select(candidates, true);
+            String fallback = pick(candidates, true, adult, transport, reddit, bearer, userAgent, deadline);
             if (fallback != null) return replace(original, match, fallback);
             throw new NoEligibleSubreddit(lastFailure);
+        }
+
+        /** Selects a candidate; for mature lookups, only one whose newest post Reddit serves as its own. */
+        private String pick(Map<String, Candidate> candidates, boolean allowRepeat, boolean adult, Transport transport,
+                            String reddit, String bearer, String userAgent, long deadline)
+                throws IOException, JSONException {
+            for (int check = 0; check < PLACEHOLDER_CHECKS; check++) {
+                String name = select(candidates, allowRepeat);
+                if (name == null || !adult || servesOwnNewestPost(transport, reddit, name, bearer, userAgent, deadline)) {
+                    return name;
+                }
+                candidates.remove(name.toLowerCase(Locale.ROOT));
+            }
+            return null;
         }
 
         private synchronized String select(Map<String, Candidate> candidates, boolean allowRepeat) {
@@ -325,6 +342,17 @@ public final class RandomSubreddit {
         long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
         if (remaining <= 0) throw new IOException("Random subreddit lookup timed out");
         return new JSONObject(transport.get(URI.create(url), bearer, userAgent, (int) Math.min(remaining, 2000)));
+    }
+
+    private static boolean servesOwnNewestPost(Transport transport, String reddit, String name, String bearer,
+                                               String userAgent, long deadline) throws IOException, JSONException {
+        // Same request Infinity sends for Random NSFW once the alias is rewritten.
+        JSONObject listing = fetch(transport, reddit + "/r/" + name + "/new.json?sort=new&t=all&limit=1&raw_json=1",
+                bearer, userAgent, deadline).optJSONObject("data");
+        JSONArray children = listing == null ? null : listing.optJSONArray("children");
+        JSONObject post = children == null ? null : children.optJSONObject(0);
+        JSONObject data = post == null ? null : post.optJSONObject("data");
+        return data != null && name.equalsIgnoreCase(data.optString("subreddit"));
     }
 
     private static URI replace(URI original, Matcher alias, String name) {
