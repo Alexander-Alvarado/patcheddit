@@ -10,16 +10,14 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 
 import app.morphe.extension.shared.fixes.api.FailedGalleryMetadataPatch;
 import app.morphe.extension.shared.fixes.api.RedditInfoResponsePatch;
 import app.morphe.extension.shared.fixes.comments.MoreChildrenResponsePatch;
 import app.morphe.extension.shared.fixes.feed.RedditFeedMetadata;
+import app.morphe.extension.shared.requests.ExchangeThrottle;
 import app.morphe.extension.shared.requests.RedditRouteResponseShim;
-import app.morphe.extension.shared.requests.RedditNetworkThrottle;
 import app.morphe.extension.shared.settings.FeedFilterSettings;
 import okhttp3.Call;
 import okhttp3.Connection;
@@ -43,25 +41,18 @@ public final class NativeRedditLookups {
     private static final MoreChildrenResponsePatch MORE = new MoreChildrenResponsePatch();
     private static final FailedGalleryMetadataPatch GALLERY = new FailedGalleryMetadataPatch();
     private static final String[] RESPONSE_HEADERS = {"Content-Type", "Content-Encoding", "WWW-Authenticate"};
-    private static final Map<Object, RedditNetworkThrottle.Permit> EXCHANGES = new IdentityHashMap<>();
-
     private NativeRedditLookups() {}
 
-    public static void startExchange(Object exchange, Object request, Object call) throws IOException {
+    /** Returns the token the patched interceptor passes back to {@link #finishExchange}. */
+    public static Object startExchange(Object exchange, Object request, Object call) throws IOException {
+        if (exchange == null) return null;
         HttpUrl url = HttpUrl.parse(requestUrl(request));
-        if (url == null || !RedditRouteResponseShim.isRedditHost(url.host())) return;
-        RedditNetworkThrottle.Permit permit = RedditNetworkThrottle.acquire(url.host(), () -> canceled(call));
-        synchronized (EXCHANGES) {
-            EXCHANGES.put(exchange, permit);
-        }
+        if (url == null || !RedditRouteResponseShim.isRedditHost(url.host())) return null;
+        return ExchangeThrottle.SHARED.start(exchange, url.host(), () -> canceled(call));
     }
 
-    public static void finishExchange(Object exchange) {
-        RedditNetworkThrottle.Permit permit;
-        synchronized (EXCHANGES) {
-            permit = EXCHANGES.remove(exchange);
-        }
-        if (permit != null) permit.close();
+    public static void finishExchange(Object token) {
+        ExchangeThrottle.SHARED.finish(token);
     }
 
     public static Object intercept(Object chain, Object nativeRequest) throws IOException {
