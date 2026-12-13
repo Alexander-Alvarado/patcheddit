@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T19:16:34",
-  "description": "## [2.6.3](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.2...v2.6.3) (2026-12-13)\n\n\n### Bug Fixes\n\n* **infinity:** Release Reddit throttle permits when an exchange fails ([8d3b542](https://github.com/Alexander-Alvarado/patcheddit/commit/8d3b542046e2b73bb481004aa99afb950fad024c))",
-  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.3/patches-2.6.3.mpp",
-  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.3/patches-2.6.3.mpp.asc",
-  "version": "2.6.3"
+  "created_at": "2026-12-13T19:39:36",
+  "description": "## [2.6.4](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.3...v2.6.4) (2026-12-13)\n\n\n### Bug Fixes\n\n* **throttle:** Report which requests hold Reddit slots when one stalls ([4dc7bc7](https://github.com/Alexander-Alvarado/patcheddit/commit/4dc7bc7b550e577d576d92ce260b84774d9ccbb8))",
+  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.4/patches-2.6.4.mpp",
+  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.4/patches-2.6.4.mpp.asc",
+  "version": "2.6.4"
 }

@@ -1,3 +1,10 @@
+## [2.6.4](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.3...v2.6.4) (2026-12-13)
+
+
+### Bug Fixes
+
+* **throttle:** Report which requests hold Reddit slots when one stalls ([4dc7bc7](https://github.com/Alexander-Alvarado/patcheddit/commit/4dc7bc7b550e577d576d92ce260b84774d9ccbb8))
+
 ## [2.6.3](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.2...v2.6.3) (2026-12-13)
 
 
