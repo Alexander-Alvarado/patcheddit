@@ -103,6 +103,39 @@ public class RandomSubredditTest {
     }
 
     @Test
+    public void matureRandomSearchesRedditEvenWhenRedditRandIsSelected() throws Exception {
+        // RedditRand's nsfw=true only allows mature results; nearly every pick it returns is not marked over18.
+        URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
+        List<String> queries = new ArrayList<>();
+        URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, (uri, token, agent, timeout) -> {
+            assertEquals("oauth.reddit.com", uri.getHost());
+            assertEquals("/subreddits/search.json", uri.getPath());
+            assertTrue(uri.getQuery().contains("include_over_18=true"));
+            queries.add(uri.getRawQuery().replaceFirst("^.*&q=", ""));
+            return listing(community("Safe", 100, false, "public"), community("Mature", 500, true, "public"));
+        });
+        assertEquals("/r/Mature/.json", selected.getPath());
+        // Topic seeds rarely surface mature communities, so the first search asks for them directly.
+        assertEquals(List.of("nsfw"), queries);
+    }
+
+    @Test
+    public void matureRandomFallsBackToTopicSeedsWhenTheDirectSearchHasNothingNew() throws Exception {
+        URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
+        List<String> queries = new ArrayList<>();
+        URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, (uri, token, agent, timeout) -> {
+            String query = uri.getRawQuery().replaceFirst("^.*&q=", "");
+            queries.add(query);
+            return "nsfw".equals(query) ? listing(community("Safe", 100, false, "public"))
+                    : listing(community("TopicMature", 500, true, "public"));
+        });
+        assertEquals("/r/TopicMature/.json", selected.getPath());
+        assertEquals(2, queries.size());
+        assertEquals("nsfw", queries.get(0));
+        assertNotEquals("nsfw", queries.get(1));
+    }
+
+    @Test
     public void leavesUnrelatedRequestsAloneButDoesNotForwardUnresolvedPagination() throws Exception {
         assertFalse(RandomSubreddit.matches("POST", RANDOM));
         for (String url : List.of("https://example.org/r/random", "http://www.reddit.com/r/random",
