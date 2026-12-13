@@ -12,11 +12,15 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.net.CookieHandler;
+import java.net.CookieManager;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+
+import app.morphe.extension.shared.requests.RedditNetworkThrottle;
 
 import static org.junit.Assert.*;
 
@@ -149,6 +153,33 @@ public class RandomSubredditTest {
         report = RandomSubreddit.failureReport(new JSONException("fixture-private-response"));
         assertEquals("Lookup returned invalid JSON.", report.getMessage());
         assertNull(report.getCause());
+    }
+
+    @Test(timeout = 30_000)
+    public void nativeLookupFallsBackToCookieFreeTransportWhenTheAppInstalledJavaCookies() throws Exception {
+        // Infinity installs a global CookieHandler, which SafeRedirects refuses to send requests through.
+        CookieHandler original = CookieHandler.getDefault();
+        CookieManager cookies = new CookieManager();
+        CookieHandler.setDefault(cookies);
+        URI about = URI.create("https://oauth.reddit.com/r/Example/about.json?raw_json=1");
+        try {
+            String body = RandomSubreddit.fetchNative(about, TOKEN, "fixture-agent", 2000,
+                    (uri, token, agent, timeout) -> {
+                        assertEquals(about, uri);
+                        assertEquals(TOKEN, token);
+                        assertEquals("fixture-agent", agent);
+                        assertEquals(2000, timeout);
+                        // The fallback throttles itself; a slot still held here would make it wait for a second one.
+                        List<RedditNetworkThrottle.Permit> all = new ArrayList<>();
+                        for (int i = 0; i < 20; i++) all.add(RedditNetworkThrottle.acquire(uri));
+                        all.forEach(RedditNetworkThrottle.Permit::close);
+                        return "{\"fixture\":true}";
+                    });
+            assertEquals("{\"fixture\":true}", body);
+            assertEquals(cookies, CookieHandler.getDefault());
+        } finally {
+            CookieHandler.setDefault(original);
+        }
     }
 
     private static JSONObject community(String name, int subscribers, boolean adult, String type) {

@@ -92,8 +92,17 @@ public final class RandomSubreddit {
     }
 
     private static String fetchNative(URI uri, String authorization, String agent, int timeoutMs) throws IOException {
+        return fetchNative(uri, authorization, agent, timeoutMs, RandomSubredditInterceptor::fetch);
+    }
+
+    static String fetchNative(URI uri, String authorization, String agent, int timeoutMs, Transport cookieFree)
+            throws IOException {
         try (RedditNetworkThrottle.Permit ignored = RedditNetworkThrottle.acquire(uri)) {
             return fetchNativeResponse(uri, authorization, agent, timeoutMs);
+        } catch (SafeRedirects.AmbientCookies ambient) {
+            // Infinity installs a global Java cookie store. The permit is already released here, so the
+            // cookie-free client's own throttling does not wait for a second slot.
+            return cookieFree.get(uri, authorization, agent, timeoutMs);
         }
     }
 
