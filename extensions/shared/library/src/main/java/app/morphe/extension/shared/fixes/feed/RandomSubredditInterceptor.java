@@ -52,7 +52,7 @@ public final class RandomSubredditInterceptor extends RedditRouteResponseShim {
         return chain.proceed(request.newBuilder().url(selected.toASCIIString()).build());
     }
 
-    private static String fetch(URI uri, String authorization, String agent, int timeoutMs) throws IOException {
+    static String fetch(URI uri, String authorization, String agent, int timeoutMs) throws IOException {
         Request.Builder request = new Request.Builder().url(uri.toASCIIString()).header("Accept", "application/json");
         if (authorization != null) request.header("Authorization", authorization);
         if (agent != null) request.header("User-Agent", agent);

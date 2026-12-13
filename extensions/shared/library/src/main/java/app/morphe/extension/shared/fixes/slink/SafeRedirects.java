@@ -45,7 +45,8 @@ public final class SafeRedirects {
         }
     }
 
-    private static final class AmbientCookies extends IOException {}
+    /** The app installed a global Java cookie store; callers must use a cookie-free client instead. */
+    public static final class AmbientCookies extends IOException {}
 
     public URI redirect(URI uri, String authorization) throws IOException {
         String location = request(uri, "HEAD", authorization);
