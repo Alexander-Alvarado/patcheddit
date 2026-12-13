@@ -1,3 +1,10 @@
+## [2.6.6](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.5...v2.6.6) (2026-12-13)
+
+
+### Bug Fixes
+
+* **random:** Fall back to a cookie-free client when the app installs Java cookies ([f81915d](https://github.com/Alexander-Alvarado/patcheddit/commit/f81915d5d15f12ca878c6960789900f3e5c5d990))
+
 ## [2.6.5](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.4...v2.6.5) (2026-12-13)
 
 
