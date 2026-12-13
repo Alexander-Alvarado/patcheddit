@@ -6,6 +6,8 @@
 
 package app.morphe.extension.shared.fixes.feed;
 
+import android.util.Log;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -34,6 +36,8 @@ import app.morphe.extension.shared.settings.MatureContentLock;
 import app.morphe.extension.shared.settings.PatchSettings;
 
 public final class RandomSubreddit {
+    // Logcat tag for Random requests seen by the Infinity hook; the URLs carry no credentials.
+    private static final String TRACE_TAG = "PatchedditRandom";
     public static final String PROVIDER_KEY = "morphe_random_subreddit_provider";
     static final String REDDIT_SEARCH = "reddit_search";
     static final String REDDIT_RAND = "redditrand";
@@ -72,20 +76,26 @@ public final class RandomSubreddit {
     }
 
     public static boolean matchesNativeRequest(String method, String url) {
-        if (!"GET".equals(method) || url == null || !url.startsWith(OAUTH + "/r/")) return false;
-        URI uri = SafeRedirects.httpsUri(url);
-        return SafeRedirects.hasHost(uri, "oauth.reddit.com") && alias(uri) != null;
+        URI uri = url == null || !url.startsWith(OAUTH + "/r/") ? null : SafeRedirects.httpsUri(url);
+        boolean matched = "GET".equals(method) && SafeRedirects.hasHost(uri, "oauth.reddit.com") && alias(uri) != null;
+        if (url != null && url.toLowerCase(Locale.ROOT).contains("/r/rand")) {
+            trace("Hook saw " + method + " " + url + " matched=" + matched);
+        }
+        return matched;
     }
 
     /** Infinity keeps its own OkHttp. Run after its normal token interceptor supplies the bearer. */
     public static String rewriteAuthenticated(String url, String authorization, String userAgent) throws IOException {
-        return rewrite(SafeRedirects.httpsUri(url), authorization, userAgent, RandomSubreddit::fetchNative)
+        String selected = rewrite(SafeRedirects.httpsUri(url), authorization, userAgent, RandomSubreddit::fetchNative)
                 .toASCIIString();
+        trace("Rewrote " + url + " -> " + selected);
+        return selected;
     }
 
     /** Infinity normally resolves the alias once its token interceptor has run. */
     public static void rejectUnresolvedRequest(String method, String url) throws IOException {
         if (matches(method, SafeRedirects.httpsUri(url))) {
+            trace("Rejected unresolved " + method + " " + url);
             throw reportFailure(new IOException("No Reddit session was available for Random."), providerUsesRedditRand());
         }
     }
@@ -155,6 +165,14 @@ public final class RandomSubreddit {
             Matcher match = alias(original);
             boolean adult = match != null && "randnsfw".equalsIgnoreCase(match.group(1));
             throw reportFailure(failureReport(failure), usesRedditRand(redditRand, adult));
+        }
+    }
+
+    private static void trace(String message) {
+        try {
+            Log.i(TRACE_TAG, message);
+        } catch (RuntimeException ignored) {
+            // Diagnostics must never break networking (and unit tests have no Android Log).
         }
     }
 
