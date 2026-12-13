@@ -1,3 +1,10 @@
+## [2.6.5](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.4...v2.6.5) (2026-12-13)
+
+
+### Bug Fixes
+
+* **infinity:** Take one throttle slot per call and release it by token ([2a103fe](https://github.com/Alexander-Alvarado/patcheddit/commit/2a103fefa026409fb84d4ad58484cf09f6e1f4f7))
+
 ## [2.6.4](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.3...v2.6.4) (2026-12-13)
 
 
