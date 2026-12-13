@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T22:38:23",
-  "description": "## [2.7.1](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.7.0...v2.7.1) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Skip Random NSFW picks whose newest post is Reddit's placeholder ([c02b2cb](https://github.com/Alexander-Alvarado/patcheddit/commit/c02b2cba093c1a5fbddcac5ffa15167578bb6d29))",
-  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.7.1/patches-2.7.1.mpp",
-  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.7.1/patches-2.7.1.mpp.asc",
-  "version": "2.7.1"
+  "created_at": "2026-12-13T23:57:20",
+  "description": "## [2.7.2](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.7.1...v2.7.2) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Ask RedditRand for NSFW communities with nsfw=1 ([d083eec](https://github.com/Alexander-Alvarado/patcheddit/commit/d083eec1a31603d73330a2e9bad4fe405e75b995)), closes [#6](https://github.com/Alexander-Alvarado/patcheddit/issues/6)",
+  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.7.2/patches-2.7.2.mpp",
+  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.7.2/patches-2.7.2.mpp.asc",
+  "version": "2.7.2"
 }

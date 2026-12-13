@@ -1,3 +1,10 @@
+## [2.7.2](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.7.1...v2.7.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **random:** Ask RedditRand for NSFW communities with nsfw=1 ([d083eec](https://github.com/Alexander-Alvarado/patcheddit/commit/d083eec1a31603d73330a2e9bad4fe405e75b995)), closes [#6](https://github.com/Alexander-Alvarado/patcheddit/issues/6)
+
 ## [2.7.1](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.7.0...v2.7.1) (2026-12-13)
 
 
