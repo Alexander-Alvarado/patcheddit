@@ -1,3 +1,10 @@
+## [2.7.1](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.7.0...v2.7.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **random:** Skip Random NSFW picks whose newest post is Reddit's placeholder ([c02b2cb](https://github.com/Alexander-Alvarado/patcheddit/commit/c02b2cba093c1a5fbddcac5ffa15167578bb6d29))
+
 # [2.7.0](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.10...v2.7.0) (2026-12-13)
 
 
