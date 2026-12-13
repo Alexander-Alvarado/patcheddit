@@ -372,7 +372,9 @@ internal val infinityLookupTransportPatch = patch(default = false) {
 
         // CallServer runs once per actual exchange, including retries and redirects. It returns once the
         // response headers arrive, so the throttle permit is released there rather than when the body
-        // completes: a body the app never closes would otherwise hold its permit forever.
+        // completes: a body the app never closes would otherwise hold its permit forever. R8 can merge
+        // CallServer with other interceptors into one class, so the wrapper also runs before the exchange
+        // exists and nested within one call; ExchangeThrottle takes one slot per call for those.
         val owner = mutableClassDefBy(callServer.definingClass)
         val method = currentMethod(owner, callServer)
         val native = copyPrivateMethod(owner, method, "patchedditCallServer")
@@ -416,7 +418,8 @@ internal fun callServerWrapper(
         iget-object v0, v2, $exchangeField
         iget-object v1, v2, $requestField
         iget-object v2, v2, $callField
-        invoke-static {v0, v1, v2}, $HOOK->startExchange($OBJECT$OBJECT$OBJECT)V
+        invoke-static {v0, v1, v2}, $HOOK->startExchange($OBJECT$OBJECT$OBJECT)$OBJECT
+        move-result-object v0
         invoke-direct {p0, p1}, $native
         move-result-object v1
         invoke-static {v0}, $HOOK->finishExchange($OBJECT)V
