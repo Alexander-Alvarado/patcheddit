@@ -44,6 +44,7 @@ public final class RandomSubreddit {
     static final String DEFAULT_PROVIDER = REDDIT_RAND;
     private static final String OAUTH = "https://oauth.reddit.com";
     private static final String PUBLIC = "https://www.reddit.com";
+    // RedditRand ignores nsfw=true and returns ordinary communities; it needs nsfw=1 for mature ones.
     private static final String REDDIT_RAND_API = "https://api.redditrand.com/reddit-runner/rand?nsfw=";
     private static final Pattern NAME = Pattern.compile("[a-zA-Z0-9_]{2,21}");
     private static final Pattern ALIAS = Pattern.compile(
@@ -165,9 +166,7 @@ public final class RandomSubreddit {
         } catch (UnavailableRandomRoute unavailable) {
             throw unavailable;
         } catch (IOException | JSONException failure) {
-            Matcher match = alias(original);
-            boolean adult = match != null && "randnsfw".equalsIgnoreCase(match.group(1));
-            throw reportFailure(failureReport(failure), usesRedditRand(redditRand, adult));
+            throw reportFailure(failureReport(failure), redditRand);
         }
     }
 
@@ -183,11 +182,6 @@ public final class RandomSubreddit {
         String provider = Utils.isContextSet() ? PatchSettings.preferences(Utils.getContext())
                 .getString(PROVIDER_KEY, DEFAULT_PROVIDER) : DEFAULT_PROVIDER;
         return REDDIT_RAND.equals(provider);
-    }
-
-    /** RedditRand's nsfw=true only allows mature picks and nearly none are over18, so those use search. */
-    private static boolean usesRedditRand(boolean selected, boolean adult) {
-        return selected && !adult;
     }
 
     private static IOException reportFailure(IOException failure, boolean redditRand) {
@@ -244,17 +238,16 @@ public final class RandomSubreddit {
             String bearer = SafeRedirects.hasHost(original, "oauth.reddit.com") && hasBearer(authorization)
                     ? authorization : null;
             String reddit = bearer == null ? PUBLIC : OAUTH;
-            boolean useRedditRand = usesRedditRand(redditRand, adult);
-            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
+                        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
             Map<String, Candidate> candidates = new LinkedHashMap<>();
-            List<String> seeds = useRedditRand ? List.of() : new ArrayList<>(SEEDS);
+            List<String> seeds = redditRand ? List.of() : new ArrayList<>(SEEDS);
             IOException lastFailure = null;
-            boolean paging = adult && !useRedditRand;
+            boolean paging = adult && !redditRand;
             String cursor = null;
             for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
                 try {
-                    if (useRedditRand) {
-                        JSONObject reply = fetch(transport, REDDIT_RAND_API + adult, null, null, deadline);
+                    if (redditRand) {
+                        JSONObject reply = fetch(transport, REDDIT_RAND_API + (adult ? 1 : 0), null, null, deadline);
                         URI path = SafeRedirects.location(URI.create(PUBLIC), reply.optString("url"));
                         if (!SafeRedirects.hasHost(path, "www.reddit.com", "reddit.com")) continue;
                         Matcher community = COMMUNITY.matcher(path.getRawPath());
