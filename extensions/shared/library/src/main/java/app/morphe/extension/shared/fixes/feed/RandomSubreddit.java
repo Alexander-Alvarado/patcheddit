@@ -248,8 +248,9 @@ public final class RandomSubreddit {
                         // Reddit search can return empty listings for arbitrary two-letter prefixes.
                         boolean mature = paging;
                         String seed = mature ? MATURE_SEED : seeds.remove(random.nextInt(seeds.size()));
-                        String path = "/subreddits/search.json?raw_json=1&limit=" + (mature ? 100 : 50)
-                                + "&sort=relevance&include_over_18=" + adult
+                        // Entries carry each community's full sidebar, so 100-entry pages can exceed MAX_BYTES.
+                        String path = "/subreddits/search.json?raw_json=1&limit=50&sort=relevance&include_over_18="
+                                + adult
                                 + (cursor == null ? "" : "&after=" + cursor) + "&q=" + seed;
                         JSONObject listing = fetch(transport, reddit + path, bearer, userAgent, deadline)
                                 .optJSONObject("data");
