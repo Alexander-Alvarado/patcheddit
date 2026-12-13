@@ -49,6 +49,8 @@ public final class RandomSubreddit {
     private static final List<String> SEEDS = List.of("art", "books", "camping", "cooking", "crafts",
             "cycling", "design", "drawing", "games", "garden", "history", "hobby", "local", "music",
             "nature", "pets", "photo", "science", "sports", "travel", "vintage");
+    // Topic seeds rarely return communities marked over18, so mature lookups ask for them directly first.
+    private static final String MATURE_SEED = "nsfw";
     private static final int TIMEOUT_MS = 5500;
     private static final int ATTEMPTS = 4;
     private static final int HISTORY_SIZE = 24;
@@ -147,7 +149,9 @@ public final class RandomSubreddit {
         } catch (UnavailableRandomRoute unavailable) {
             throw unavailable;
         } catch (IOException | JSONException failure) {
-            throw reportFailure(failureReport(failure), redditRand);
+            Matcher match = alias(original);
+            boolean adult = match != null && "randnsfw".equalsIgnoreCase(match.group(1));
+            throw reportFailure(failureReport(failure), usesRedditRand(redditRand, adult));
         }
     }
 
@@ -155,6 +159,11 @@ public final class RandomSubreddit {
         String provider = Utils.isContextSet() ? PatchSettings.preferences(Utils.getContext())
                 .getString(PROVIDER_KEY, DEFAULT_PROVIDER) : DEFAULT_PROVIDER;
         return REDDIT_RAND.equals(provider);
+    }
+
+    /** RedditRand's nsfw=true only allows mature picks and nearly none are over18, so those use search. */
+    private static boolean usesRedditRand(boolean selected, boolean adult) {
+        return selected && !adult;
     }
 
     private static IOException reportFailure(IOException failure, boolean redditRand) {
@@ -211,13 +220,14 @@ public final class RandomSubreddit {
             String bearer = SafeRedirects.hasHost(original, "oauth.reddit.com") && hasBearer(authorization)
                     ? authorization : null;
             String reddit = bearer == null ? PUBLIC : OAUTH;
+            boolean useRedditRand = usesRedditRand(redditRand, adult);
             long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
             Map<String, Candidate> candidates = new LinkedHashMap<>();
-            List<String> seeds = redditRand ? List.of() : new ArrayList<>(SEEDS);
+            List<String> seeds = useRedditRand ? List.of() : new ArrayList<>(SEEDS);
             IOException lastFailure = null;
             for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
                 try {
-                    if (redditRand) {
+                    if (useRedditRand) {
                         JSONObject reply = fetch(transport, REDDIT_RAND_API + adult, null, null, deadline);
                         URI path = SafeRedirects.location(URI.create(PUBLIC), reply.optString("url"));
                         if (!SafeRedirects.hasHost(path, "www.reddit.com", "reddit.com")) continue;
@@ -231,7 +241,8 @@ public final class RandomSubreddit {
                         candidates.putIfAbsent(name.toLowerCase(Locale.ROOT), candidate);
                     } else {
                         // Reddit search can return empty listings for arbitrary two-letter prefixes.
-                        String seed = seeds.remove(random.nextInt(seeds.size()));
+                        String seed = adult && attempt == 0 ? MATURE_SEED
+                                : seeds.remove(random.nextInt(seeds.size()));
                         String path = "/subreddits/search.json?raw_json=1&limit=50&sort=relevance&include_over_18="
                                 + adult + "&q=" + seed;
                         JSONObject listing = fetch(transport, reddit + path, bearer, userAgent, deadline)
