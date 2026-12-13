@@ -1,3 +1,10 @@
+## [2.6.10](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.9...v2.6.10) (2026-12-13)
+
+
+### Bug Fixes
+
+* **random:** Widen the Random NSFW pool and skip user profile pages ([51b7c14](https://github.com/Alexander-Alvarado/patcheddit/commit/51b7c1443d09646a5c33810e481a1ff45879d669))
+
 ## [2.6.9](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.8...v2.6.9) (2026-12-13)
 
 

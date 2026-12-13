@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T21:30:29",
-  "description": "## [2.6.9](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.8...v2.6.9) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Keep Random NSFW result pages under the response size cap ([f4349f7](https://github.com/Alexander-Alvarado/patcheddit/commit/f4349f7a816615528eca08bb1297f83c0e9cc5ac))",
-  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.9/patches-2.6.9.mpp",
-  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.9/patches-2.6.9.mpp.asc",
-  "version": "2.6.9"
+  "created_at": "2026-12-13T21:51:09",
+  "description": "## [2.6.10](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.9...v2.6.10) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Widen the Random NSFW pool and skip user profile pages ([51b7c14](https://github.com/Alexander-Alvarado/patcheddit/commit/51b7c1443d09646a5c33810e481a1ff45879d669))",
+  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.10/patches-2.6.10.mpp",
+  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.10/patches-2.6.10.mpp.asc",
+  "version": "2.6.10"
 }
