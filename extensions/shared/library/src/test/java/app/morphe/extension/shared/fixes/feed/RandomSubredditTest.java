@@ -77,7 +77,7 @@ public class RandomSubredditTest {
             if (uri.getHost().equals("api.redditrand.com")) {
                 assertNull(token);
                 assertNull(agent);
-                assertEquals("nsfw=false", uri.getQuery());
+                assertEquals("nsfw=0", uri.getQuery());
                 return paths.size() == 1 ? "{\"url\":\"https://unrelated.example/r/Example/\"}"
                         : "{\"url\":\"/r/Example/\"}";
             }
@@ -104,20 +104,21 @@ public class RandomSubredditTest {
     }
 
     @Test
-    public void matureRandomSearchesRedditEvenWhenRedditRandIsSelected() throws Exception {
-        // RedditRand's nsfw=true only allows mature results; nearly every pick it returns is not marked over18.
+    public void matureRandomAsksRedditRandForMatureCommunitiesWithNsfwOne() throws Exception {
+        // RedditRand ignores nsfw=true and returns ordinary communities; only nsfw=1 returns mature ones.
         URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
-        List<String> queries = new ArrayList<>();
+        List<String> paths = new ArrayList<>();
         URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, servingOwnPosts((uri, token, agent, timeout) -> {
-            assertEquals("oauth.reddit.com", uri.getHost());
-            assertEquals("/subreddits/search.json", uri.getPath());
-            assertTrue(uri.getQuery().contains("include_over_18=true"));
-            queries.add(uri.getRawQuery().replaceFirst("^.*&q=", ""));
-            return listing(community("Safe", 100, false, "public"), community("Mature", 500, true, "public"));
+            paths.add(uri.getHost() + uri.getPath());
+            if (uri.getHost().equals("api.redditrand.com")) {
+                assertEquals("nsfw=1", uri.getQuery());
+                return "{\"url\":\"/r/Mature/\"}";
+            }
+            assertEquals("/r/Mature/about.json", uri.getPath());
+            return new JSONObject(Map.of("data", community("Mature", 500, true, "public"))).toString();
         }));
         assertEquals("/r/Mature/.json", selected.getPath());
-        // Topic seeds rarely surface mature communities, so the first search asks for them directly.
-        assertEquals(List.of("nsfw"), queries);
+        assertEquals(List.of("api.redditrand.com/reddit-runner/rand", "oauth.reddit.com/r/Mature/about.json"), paths);
     }
 
     @Test
@@ -133,7 +134,7 @@ public class RandomSubredditTest {
                         community("PageThreeB", 1_000, true, "public")));
         java.util.Set<String> picks = new java.util.HashSet<>();
         for (int tap = 0; tap < 6; tap++) {
-            URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, servingOwnPosts((uri, token, agent, timeout) -> {
+            URI selected = resolver.rewrite(nsfw, TOKEN, null, false, false, servingOwnPosts((uri, token, agent, timeout) -> {
                 String query = uri.getRawQuery();
                 if (!query.endsWith("&q=nsfw")) return listing();
                 // Each entry carries the full sidebar; 100-entry pages exceed the response size cap on device.
@@ -150,7 +151,7 @@ public class RandomSubredditTest {
     public void matureRandomAcceptsLargeCommunitiesBecauseMostMatureSearchResultsAreLarge() throws Exception {
         // With a 100k cap only three mature communities ever passed, so Random NSFW repeated them.
         URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
-        URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, servingOwnPosts((uri, token, agent, timeout) ->
+        URI selected = resolver.rewrite(nsfw, TOKEN, null, false, false, servingOwnPosts((uri, token, agent, timeout) ->
                 listing(community("LargeMature", 2_000_000, true, "public"),
                         community("TooTinyMature", 49, true, "public"))));
         assertEquals("/r/LargeMature/.json", selected.getPath());
@@ -196,7 +197,7 @@ public class RandomSubredditTest {
     public void matureRandomFallsBackToTopicSeedsWhenTheDirectSearchHasNothingNew() throws Exception {
         URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
         List<String> queries = new ArrayList<>();
-        URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, servingOwnPosts((uri, token, agent, timeout) -> {
+        URI selected = resolver.rewrite(nsfw, TOKEN, null, false, false, servingOwnPosts((uri, token, agent, timeout) -> {
             String query = uri.getRawQuery().replaceFirst("^.*&q=", "");
             queries.add(query);
             return "nsfw".equals(query) ? listing(community("Safe", 100, false, "public"))
