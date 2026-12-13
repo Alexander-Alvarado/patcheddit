@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-12T03:53:13",
-  "description": "## [2.6.2](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.1...v2.6.2) (2026-12-12)\n\n\n### Bug Fixes\n\n* Release Reddit throttle permits when response headers arrive ([f341715](https://github.com/Alexander-Alvarado/patcheddit/commit/f3417157855827ce50579582670c97bfbb25a0b9))",
-  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.2/patches-2.6.2.mpp",
-  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.2/patches-2.6.2.mpp.asc",
-  "version": "2.6.2"
+  "created_at": "2026-12-13T19:16:34",
+  "description": "## [2.6.3](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.2...v2.6.3) (2026-12-13)\n\n\n### Bug Fixes\n\n* **infinity:** Release Reddit throttle permits when an exchange fails ([8d3b542](https://github.com/Alexander-Alvarado/patcheddit/commit/8d3b542046e2b73bb481004aa99afb950fad024c))",
+  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.3/patches-2.6.3.mpp",
+  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.3/patches-2.6.3.mpp.asc",
+  "version": "2.6.3"
 }
