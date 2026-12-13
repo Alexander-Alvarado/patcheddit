@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T20:58:34",
-  "description": "## [2.6.7](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.6...v2.6.7) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Find NSFW communities for Random NSFW ([173732a](https://github.com/Alexander-Alvarado/patcheddit/commit/173732ac8223a015b09733d58c5d89bd082962db))",
-  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.7/patches-2.6.7.mpp",
-  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.7/patches-2.6.7.mpp.asc",
-  "version": "2.6.7"
+  "created_at": "2026-12-13T21:18:00",
+  "description": "## [2.6.8](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.7...v2.6.8) (2026-12-13)\n\n\n### Bug Fixes\n\n* **random:** Pick Random NSFW from several pages of results ([e65af48](https://github.com/Alexander-Alvarado/patcheddit/commit/e65af48f8077a072e6c2b54b2adb474618c9fde1))",
+  "download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.8/patches-2.6.8.mpp",
+  "signature_download_url": "https://github.com/Alexander-Alvarado/patcheddit/releases/download/v2.6.8/patches-2.6.8.mpp.asc",
+  "version": "2.6.8"
 }

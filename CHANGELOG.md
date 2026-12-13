@@ -1,3 +1,10 @@
+## [2.6.8](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.7...v2.6.8) (2026-12-13)
+
+
+### Bug Fixes
+
+* **random:** Pick Random NSFW from several pages of results ([e65af48](https://github.com/Alexander-Alvarado/patcheddit/commit/e65af48f8077a072e6c2b54b2adb474618c9fde1))
+
 ## [2.6.7](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.6...v2.6.7) (2026-12-13)
 
 
