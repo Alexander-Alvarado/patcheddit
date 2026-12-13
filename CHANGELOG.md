@@ -1,3 +1,10 @@
+## [2.6.9](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.8...v2.6.9) (2026-12-13)
+
+
+### Bug Fixes
+
+* **random:** Keep Random NSFW result pages under the response size cap ([f4349f7](https://github.com/Alexander-Alvarado/patcheddit/commit/f4349f7a816615528eca08bb1297f83c0e9cc5ac))
+
 ## [2.6.8](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.6.7...v2.6.8) (2026-12-13)
 
 
