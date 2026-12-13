@@ -51,6 +51,9 @@ public final class RandomSubreddit {
             "nature", "pets", "photo", "science", "sports", "travel", "vintage");
     // Topic seeds rarely return communities marked over18, so mature lookups ask for them directly first.
     private static final String MATURE_SEED = "nsfw";
+    // Relevance order is stable, so one page of the mature search gives the same few picks every time.
+    private static final int MATURE_PAGES = 3;
+    private static final Pattern LISTING_CURSOR = Pattern.compile("t5_[a-z0-9]{1,16}");
     private static final int TIMEOUT_MS = 5500;
     private static final int ATTEMPTS = 4;
     private static final int HISTORY_SIZE = 24;
@@ -225,6 +228,8 @@ public final class RandomSubreddit {
             Map<String, Candidate> candidates = new LinkedHashMap<>();
             List<String> seeds = useRedditRand ? List.of() : new ArrayList<>(SEEDS);
             IOException lastFailure = null;
+            boolean paging = adult && !useRedditRand;
+            String cursor = null;
             for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
                 try {
                     if (useRedditRand) {
@@ -241,12 +246,18 @@ public final class RandomSubreddit {
                         candidates.putIfAbsent(name.toLowerCase(Locale.ROOT), candidate);
                     } else {
                         // Reddit search can return empty listings for arbitrary two-letter prefixes.
-                        String seed = adult && attempt == 0 ? MATURE_SEED
-                                : seeds.remove(random.nextInt(seeds.size()));
-                        String path = "/subreddits/search.json?raw_json=1&limit=50&sort=relevance&include_over_18="
-                                + adult + "&q=" + seed;
+                        boolean mature = paging;
+                        String seed = mature ? MATURE_SEED : seeds.remove(random.nextInt(seeds.size()));
+                        String path = "/subreddits/search.json?raw_json=1&limit=" + (mature ? 100 : 50)
+                                + "&sort=relevance&include_over_18=" + adult
+                                + (cursor == null ? "" : "&after=" + cursor) + "&q=" + seed;
                         JSONObject listing = fetch(transport, reddit + path, bearer, userAgent, deadline)
                                 .optJSONObject("data");
+                        if (mature) {
+                            String next = listing == null ? null : listing.optString("after", null);
+                            cursor = next != null && LISTING_CURSOR.matcher(next).matches() ? next : null;
+                            paging = cursor != null && attempt + 1 < MATURE_PAGES;
+                        }
                         JSONArray children = listing == null ? null : listing.optJSONArray("children");
                         for (int i = 0; children != null && i < children.length(); i++) {
                             JSONObject child = children.optJSONObject(i);
@@ -255,6 +266,8 @@ public final class RandomSubreddit {
                             if (candidate != null) candidates.putIfAbsent(candidate.name.toLowerCase(Locale.ROOT),
                                     candidate);
                         }
+                        // Pick from every page of the mature search, not just the first.
+                        if (paging) continue;
                     }
                     String name = select(candidates, false);
                     if (name != null) return replace(original, match, name);

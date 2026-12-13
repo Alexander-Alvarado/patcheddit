@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import app.morphe.extension.shared.fixes.slink.SafeRedirects;
 import app.morphe.extension.shared.requests.RedditNetworkThrottle;
 
 import static org.junit.Assert.*;
@@ -117,6 +118,31 @@ public class RandomSubredditTest {
         assertEquals("/r/Mature/.json", selected.getPath());
         // Topic seeds rarely surface mature communities, so the first search asks for them directly.
         assertEquals(List.of("nsfw"), queries);
+    }
+
+    @Test
+    public void matureRandomPicksFromSeveralPagesOfTheMatureSearchInsteadOfTheSameFew() throws Exception {
+        // Relevance-sorted search returns the same first page every time, so one page gave the same few picks.
+        URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
+        Map<String, String> pages = Map.of(
+                "", page("t5_page1", community("PageOneA", 500, true, "public"),
+                        community("PageOneB", 600, true, "public")),
+                "t5_page1", page("t5_page2", community("PageTwoA", 700, true, "public"),
+                        community("PageTwoB", 800, true, "public")),
+                "t5_page2", page(null, community("PageThreeA", 900, true, "public"),
+                        community("PageThreeB", 1_000, true, "public")));
+        java.util.Set<String> picks = new java.util.HashSet<>();
+        for (int tap = 0; tap < 6; tap++) {
+            URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, (uri, token, agent, timeout) -> {
+                String query = uri.getRawQuery();
+                if (!query.endsWith("&q=nsfw")) return listing();
+                assertTrue(query.contains("limit=100"));
+                String after = SafeRedirects.query(uri, "after");
+                return pages.get(after == null ? "" : after);
+            });
+            picks.add(selected.getPath());
+        }
+        assertEquals(6, picks.size());
     }
 
     @Test
@@ -224,5 +250,11 @@ public class RandomSubredditTest {
         JSONArray children = new JSONArray();
         for (JSONObject entry : entries) children.put(new JSONObject(Map.of("kind", "t5", "data", entry)));
         return new JSONObject(Map.of("data", new JSONObject(Map.of("children", children)))).toString();
+    }
+
+    private static String page(String after, JSONObject... entries) throws JSONException {
+        JSONObject listing = new JSONObject(listing(entries));
+        listing.getJSONObject("data").put("after", after == null ? JSONObject.NULL : after);
+        return listing.toString();
     }
 }
