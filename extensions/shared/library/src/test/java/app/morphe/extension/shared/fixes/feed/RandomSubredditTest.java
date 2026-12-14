@@ -123,7 +123,7 @@ public class RandomSubredditTest {
 
     @Test
     public void matureRandomKeepsAskingRedditRandWhenSeveralPicksAreNotMarkedMature() throws Exception {
-        // RedditRand's nsfw=1 list includes communities Reddit does not mark over18; four in a row failed on device.
+        // Some RedditRand picks fail Reddit's checks; four rejected picks in a row used to fail the lookup.
         URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
         int[] calls = {0};
         URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, servingOwnPosts((uri, token, agent, timeout) -> {
@@ -189,24 +189,51 @@ public class RandomSubredditTest {
     }
 
     @Test
-    public void matureRandomSkipsCommunitiesWhoseNewestPostRedditReplacesWithItsPlaceholder() throws Exception {
+    public void matureRandomPointsInfinityPastPlaceholderPostsToTheCommunitysOwnPost() throws Exception {
         // Reddit withholds some explicit posts from third-party apps and serves a placeholder post from
-        // r/u_redditmaturecontent instead. Infinity opens the subreddit of the newest post it receives.
+        // r/u_redditmaturecontent instead. Infinity opens the subreddit of the newest post it receives, so the
+        // rewrite starts the listing after the placeholders. Most mature communities lead with one.
         URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/new.json?sort=new&t=all&limit=1&raw_json=1");
-        List<String> checked = new ArrayList<>();
-        for (int tap = 0; tap < 4; tap++) {
+        Map<String, String> listings = Map.of(
+                "/r/Gated/new.json", posts(post("t3_hidden1", "u_redditmaturecontent"),
+                        post("t3_hidden2", "u_redditmaturecontent"), post("t3_own", "Gated")),
+                "/r/Open/new.json", posts(post("t3_open", "Open")),
+                "/r/Hidden/new.json", posts(post("t3_hidden3", "u_redditmaturecontent")));
+        java.util.Set<String> opened = new java.util.HashSet<>();
+        for (int tap = 0; tap < 6; tap++) {
             URI selected = resolver.rewrite(nsfw, TOKEN, null, false, false, (uri, token, agent, timeout) -> {
                 assertEquals(TOKEN, token);
                 if (uri.getPath().equals("/subreddits/search.json")) {
-                    return listing(community("Gated", 500, true, "public"), community("Open", 600, true, "public"));
+                    return listing(community("Gated", 500, true, "public"), community("Open", 600, true, "public"),
+                            community("Hidden", 700, true, "public"));
                 }
-                assertEquals("sort=new&t=all&limit=1&raw_json=1", uri.getQuery());
-                checked.add(uri.getPath());
-                return uri.getPath().startsWith("/r/Gated/") ? posts("u_redditmaturecontent") : posts("Open");
+                assertEquals("sort=new&t=all&limit=10&raw_json=1", uri.getQuery());
+                return listings.get(uri.getPath());
             });
-            assertEquals("/r/Open/new.json", selected.getPath());
+            opened.add(selected.getPath() + "?" + selected.getQuery());
         }
-        assertTrue(checked.contains("/r/Gated/new.json"));
+        assertEquals(java.util.Set.of(
+                "/r/Gated/new.json?sort=new&t=all&limit=1&raw_json=1&after=t3_hidden2",
+                "/r/Open/new.json?sort=new&t=all&limit=1&raw_json=1"), opened);
+    }
+
+    @Test
+    public void matureRandomOnlyChecksPostsWhenTheAppOpensTheNewestPostsCommunity() throws Exception {
+        URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
+        URI selected = resolver.rewrite(nsfw, TOKEN, null, false, false, (uri, token, agent, timeout) -> {
+            assertEquals("/subreddits/search.json", uri.getPath());
+            return listing(community("Mature", 500, true, "public"));
+        });
+        assertEquals("/r/Mature/.json", selected.getPath());
+    }
+
+    @Test
+    public void matureRandomAcceptsRestrictedCommunitiesBecauseAnyoneCanViewThem() throws Exception {
+        URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
+        URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, (uri, token, agent, timeout) ->
+                uri.getHost().equals("api.redditrand.com") ? "{\"url\":\"/r/Restricted/\"}"
+                        : new JSONObject(Map.of("data", community("Restricted", 80_000, true, "restricted"))).toString());
+        assertEquals("/r/Restricted/.json", selected.getPath());
     }
 
     @Test
@@ -323,9 +350,18 @@ public class RandomSubredditTest {
     }
 
     private static String posts(String subreddit) {
-        JSONObject post = new JSONObject(Map.of("kind", "t3", "data", new JSONObject(Map.of("subreddit", subreddit))));
-        return new JSONObject(Map.of("data", new JSONObject(Map.of("children", new JSONArray().put(post)))))
-                .toString();
+        return posts(post("t3_fixture", subreddit));
+    }
+
+    private static String posts(JSONObject... entries) {
+        JSONArray children = new JSONArray();
+        for (JSONObject entry : entries) children.put(entry);
+        return new JSONObject(Map.of("data", new JSONObject(Map.of("children", children)))).toString();
+    }
+
+    private static JSONObject post(String fullname, String subreddit) {
+        return new JSONObject(Map.of("kind", "t3", "data",
+                new JSONObject(Map.of("name", fullname, "subreddit", subreddit))));
     }
 
     private static String page(String after, JSONObject... entries) throws JSONException {
