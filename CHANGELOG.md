@@ -1,3 +1,16 @@
+# [2.8.0](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.7.2...v2.8.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **random:** Page past Reddit's placeholder posts instead of skipping communities ([1d9c320](https://github.com/Alexander-Alvarado/patcheddit/commit/1d9c3208f097506fdd6e602c35917fb441b1d656)), closes [#11](https://github.com/Alexander-Alvarado/patcheddit/issues/11)
+* **random:** Try more RedditRand picks for Random NSFW and log rejections ([b375efa](https://github.com/Alexander-Alvarado/patcheddit/commit/b375efad94b44dda2498d9d705d5a0c0cf463128))
+
+
+### Features
+
+* **random:** Open the picked community directly in Infinity ([55c68cd](https://github.com/Alexander-Alvarado/patcheddit/commit/55c68cd4e24c8586039bc14802fd57ad37f82c69)), closes [#11](https://github.com/Alexander-Alvarado/patcheddit/issues/11)
+
 ## [2.7.2](https://github.com/Alexander-Alvarado/patcheddit/compare/v2.7.1...v2.7.2) (2026-12-13)
 
 
