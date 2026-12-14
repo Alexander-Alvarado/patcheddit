@@ -7,6 +7,7 @@
 package app.morphe.patches.reddit.customclients.infinity.fix.feed
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.util.getReference
 import app.morphe.patches.reddit.customclients.AppCompatibility
@@ -14,6 +15,9 @@ import app.morphe.patches.reddit.customclients.ExtensionPatches
 import app.morphe.patches.reddit.customclients.fixRandomSubredditPatch
 import app.morphe.patches.reddit.customclients.wrapMorpheHook
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -22,6 +26,22 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 private const val STRING = "Ljava/lang/String;"
 private const val HOOK = "Lapp/morphe/extension/shared/fixes/feed/RandomSubreddit;"
 private const val MAP = "Ljava/util/Map;"
+
+/**
+ * Finds where Infinity's Random response parser reads the first post's community:
+ * `getString("subreddit")` followed by the post id lookup (`id` or `link_id`).
+ */
+private fun randomSubredditRead(method: Method): Int? {
+    val code: List<Instruction> = method.implementation?.instructions?.toList() ?: return null
+    return code.indices.singleOrNull { i ->
+        code[i].getReference<StringReference>()?.string == "subreddit" &&
+            code.getOrNull(i + 1)?.getReference<MethodReference>()?.let {
+                it.definingClass == "Lorg/json/JSONObject;" && it.name == "getString"
+            } == true &&
+            code.getOrNull(i + 2)?.opcode == Opcode.MOVE_RESULT_OBJECT &&
+            code.drop(i + 3).take(12).any { it.getReference<StringReference>()?.string == "link_id" }
+    }
+}
 
 @Suppress("unused")
 val infinityRandomSubredditPatch = fixRandomSubredditPatch(ExtensionPatches.Infinity, AppCompatibility.Infinity) { setting ->
@@ -110,6 +130,18 @@ val infinityRandomSubredditPatch = fixRandomSubredditPatch(ExtensionPatches.Infi
             iget-object v1, p1, $methodField
             check-cast v1, $STRING
             invoke-static {v1, v0}, $HOOK->rejectUnresolvedRequest($STRING$STRING)V
+        """)
+
+        // Infinity opens the community of the first post in the Random response, and Reddit can replace that post
+        // with its placeholder from r/u_redditmaturecontent. Open the community the lookup picked instead.
+        val parse = Fingerprint(name = "run", returnType = "V", parameters = emptyList(),
+            strings = listOf("children", "data", "subreddit", "link_id"),
+            custom = { method, _ -> randomSubredditRead(method) != null }).method
+        val read = checkNotNull(randomSubredditRead(parse))
+        val name = (parse.implementation!!.instructions.elementAt(read + 2) as OneRegisterInstruction).registerA
+        parse.addInstructions(read + 3, """
+            invoke-static/range {v$name .. v$name}, $HOOK->openedSubreddit($STRING)$STRING
+            move-result-object v$name
         """)
     }
 }

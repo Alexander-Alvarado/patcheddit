@@ -58,11 +58,11 @@ public final class RandomSubreddit {
     private static final String MATURE_SEED = "nsfw";
     // Relevance order is stable, so one page of the mature search gives the same few picks every time.
     private static final int MATURE_PAGES = 3;
-    // Reddit replaces some explicit posts for third-party apps with a placeholder post from r/u_redditmaturecontent.
-    // Infinity opens the subreddit of the newest post it receives, so the rewrite pages past those placeholders.
-    private static final int PLACEHOLDER_CHECKS = 3;
-    private static final int POST_SCAN = 10;
-    private static final Pattern POST_FULLNAME = Pattern.compile("t3_[a-z0-9]{1,16}");
+    // Infinity opens the community of the first post in the Random response, and Reddit can replace that post with
+    // its placeholder from r/u_redditmaturecontent. Infinity's hook opens the picked community instead.
+    private static final long PICK_TTL_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static String pendingPick;
+    private static long pendingPickAt;
     private static final Pattern LISTING_CURSOR = Pattern.compile("t5_[a-z0-9]{1,16}");
     private static final int TIMEOUT_MS = 5500;
     private static final int ATTEMPTS = 4;
@@ -166,13 +166,37 @@ public final class RandomSubreddit {
     static URI rewrite(URI original, String authorization, String userAgent, Transport transport) throws IOException {
         boolean redditRand = providerUsesRedditRand();
         try {
-            return RESOLVER.rewrite(original, authorization, userAgent, redditRand, MatureContentLock.isLocked(),
-                    transport);
+            URI rewritten = RESOLVER.rewrite(original, authorization, userAgent, redditRand,
+                    MatureContentLock.isLocked(), transport);
+            rememberPick(rewritten, System.nanoTime());
+            return rewritten;
         } catch (UnavailableRandomRoute unavailable) {
             throw unavailable;
         } catch (IOException | JSONException failure) {
             throw reportFailure(failureReport(failure), redditRand);
         }
+    }
+
+    static synchronized void rememberPick(URI rewritten, long now) {
+        Matcher community = COMMUNITY.matcher(rewritten.getRawPath());
+        pendingPick = community.lookingAt() ? community.group(1) : null;
+        pendingPickAt = now;
+    }
+
+    /**
+     * Called by Infinity with the community of the first post in a Random response. Returns the community the
+     * lookup picked, once, so Infinity opens it even when Reddit replaced that post with its placeholder.
+     */
+    public static String openedSubreddit(String parsed) {
+        return openedSubreddit(parsed, System.nanoTime());
+    }
+
+    static synchronized String openedSubreddit(String parsed, long now) {
+        String pick = pendingPick;
+        pendingPick = null;
+        if (pick == null || now - pendingPickAt > PICK_TTL_NANOS) return parsed;
+        if (!pick.equalsIgnoreCase(parsed)) trace("Opening r/" + pick + " instead of r/" + parsed);
+        return pick;
     }
 
     private static void trace(String message) {
@@ -293,8 +317,7 @@ public final class RandomSubreddit {
                         // Pick from every page of the mature search, not just the first.
                         if (paging) continue;
                     }
-                    URI selected = pick(original, match, candidates, false, adult, transport, reddit, bearer,
-                            userAgent, deadline);
+                    URI selected = pick(original, match, candidates, false);
                     if (selected != null) return selected;
                 } catch (IOException failure) {
                     lastFailure = failure;
@@ -302,30 +325,14 @@ public final class RandomSubreddit {
                     if (System.nanoTime() >= deadline) break;
                 }
             }
-            URI fallback = pick(original, match, candidates, true, adult, transport, reddit, bearer, userAgent,
-                    deadline);
+            URI fallback = pick(original, match, candidates, true);
             if (fallback != null) return fallback;
             throw new NoEligibleSubreddit(lastFailure);
         }
 
-        /**
-         * Selects a candidate and rewrites the request to it. When the app opens the community of the newest post,
-         * a mature pick starts after Reddit's placeholders, and one whose recent posts are all withheld is skipped.
-         */
-        private URI pick(URI original, Matcher match, Map<String, Candidate> candidates, boolean allowRepeat,
-                         boolean adult, Transport transport, String reddit, String bearer, String userAgent,
-                         long deadline) throws IOException, JSONException {
-            boolean newestPost = adult && opensNewestPostsCommunity(original);
-            for (int check = 0; check < PLACEHOLDER_CHECKS; check++) {
-                String name = select(candidates, allowRepeat);
-                if (name == null) return null;
-                if (!newestPost) return replace(original, match, name, null);
-                String after = ownPostCursor(transport, reddit, name, bearer, userAgent, deadline);
-                if (after != null) return replace(original, match, name, after.isEmpty() ? null : after);
-                trace("Pick r/" + name + " rejected: Reddit withholds its " + POST_SCAN + " newest posts");
-                candidates.remove(name.toLowerCase(Locale.ROOT));
-            }
-            return null;
+        private URI pick(URI original, Matcher match, Map<String, Candidate> candidates, boolean allowRepeat) {
+            String name = select(candidates, allowRepeat);
+            return name == null ? null : replace(original, match, name);
         }
 
         private synchronized String select(Map<String, Candidate> candidates, boolean allowRepeat) {
@@ -354,41 +361,14 @@ public final class RandomSubreddit {
         return new JSONObject(transport.get(URI.create(url), bearer, userAgent, (int) Math.min(remaining, 2000)));
     }
 
-    /** Infinity's Random NSFW asks for the single newest post and opens that post's community. */
-    private static boolean opensNewestPostsCommunity(URI original) {
-        return original.getRawPath().toLowerCase(Locale.ROOT).endsWith("/new.json")
-                && "1".equals(SafeRedirects.query(original, "limit"));
-    }
-
-    /**
-     * Returns "" when the community's newest post is its own, the fullname of the last placeholder before its own
-     * newest post, or null when none of its recent posts are served as its own.
-     */
-    private static String ownPostCursor(Transport transport, String reddit, String name, String bearer,
-                                        String userAgent, long deadline) throws IOException, JSONException {
-        JSONObject listing = fetch(transport, reddit + "/r/" + name + "/new.json?sort=new&t=all&limit=" + POST_SCAN
-                + "&raw_json=1", bearer, userAgent, deadline).optJSONObject("data");
-        JSONArray children = listing == null ? null : listing.optJSONArray("children");
-        String previous = "";
-        for (int i = 0; children != null && i < children.length(); i++) {
-            JSONObject child = children.optJSONObject(i);
-            JSONObject data = child == null ? null : child.optJSONObject("data");
-            if (data == null) return null;
-            if (name.equalsIgnoreCase(data.optString("subreddit"))) return previous;
-            previous = data.optString("name");
-            if (!POST_FULLNAME.matcher(previous).matches()) return null;
-        }
-        return null;
-    }
-
-    private static URI replace(URI original, Matcher alias, String name, String after) {
+    private static URI replace(URI original, Matcher alias, String name) {
         String suffix = alias.group(2);
         if (!suffix.toLowerCase(Locale.ROOT).endsWith(".json")) {
             suffix += suffix.endsWith("/") || !suffix.isEmpty() ? ".json" : "/.json";
         }
         String query = original.getRawQuery();
         return URI.create(original.getScheme() + "://" + original.getRawAuthority() + "/r/" + name + suffix
-                + (query == null ? "" : "?" + query) + (after == null ? "" : "&after=" + after));
+                + (query == null ? "" : "?" + query));
     }
 
     private static boolean validName(String name) {
