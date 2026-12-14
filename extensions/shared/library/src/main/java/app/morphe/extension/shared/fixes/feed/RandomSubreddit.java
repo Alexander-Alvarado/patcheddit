@@ -58,12 +58,17 @@ public final class RandomSubreddit {
     private static final String MATURE_SEED = "nsfw";
     // Relevance order is stable, so one page of the mature search gives the same few picks every time.
     private static final int MATURE_PAGES = 3;
-    // Reddit replaces some explicit posts for third-party apps with a placeholder post from this subreddit.
-    // Infinity opens the subreddit of the newest post it receives, so such picks land on the placeholder.
-    private static final int PLACEHOLDER_CHECKS = 3;
+    // Infinity opens the community of the first post in the Random response, and Reddit can replace that post with
+    // its placeholder from r/u_redditmaturecontent. Infinity's hook opens the picked community instead.
+    private static final long PICK_TTL_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static String pendingPick;
+    private static long pendingPickAt;
     private static final Pattern LISTING_CURSOR = Pattern.compile("t5_[a-z0-9]{1,16}");
     private static final int TIMEOUT_MS = 5500;
     private static final int ATTEMPTS = 4;
+    // Some RedditRand picks fail Reddit's checks (for example private or banned communities), so allow more picks.
+    // Each pick takes about 0.6 s on device; the lookup deadline still bounds the total.
+    private static final int REDDIT_RAND_ATTEMPTS = 10;
     private static final int HISTORY_SIZE = 24;
     private static final int MAX_BYTES = 768 * 1024;
     private static final Resolver RESOLVER = new Resolver(new Random());
@@ -161,13 +166,37 @@ public final class RandomSubreddit {
     static URI rewrite(URI original, String authorization, String userAgent, Transport transport) throws IOException {
         boolean redditRand = providerUsesRedditRand();
         try {
-            return RESOLVER.rewrite(original, authorization, userAgent, redditRand, MatureContentLock.isLocked(),
-                    transport);
+            URI rewritten = RESOLVER.rewrite(original, authorization, userAgent, redditRand,
+                    MatureContentLock.isLocked(), transport);
+            rememberPick(rewritten, System.nanoTime());
+            return rewritten;
         } catch (UnavailableRandomRoute unavailable) {
             throw unavailable;
         } catch (IOException | JSONException failure) {
             throw reportFailure(failureReport(failure), redditRand);
         }
+    }
+
+    static synchronized void rememberPick(URI rewritten, long now) {
+        Matcher community = COMMUNITY.matcher(rewritten.getRawPath());
+        pendingPick = community.lookingAt() ? community.group(1) : null;
+        pendingPickAt = now;
+    }
+
+    /**
+     * Called by Infinity with the community of the first post in a Random response. Returns the community the
+     * lookup picked, once, so Infinity opens it even when Reddit replaced that post with its placeholder.
+     */
+    public static String openedSubreddit(String parsed) {
+        return openedSubreddit(parsed, System.nanoTime());
+    }
+
+    static synchronized String openedSubreddit(String parsed, long now) {
+        String pick = pendingPick;
+        pendingPick = null;
+        if (pick == null || now - pendingPickAt > PICK_TTL_NANOS) return parsed;
+        if (!pick.equalsIgnoreCase(parsed)) trace("Opening r/" + pick + " instead of r/" + parsed);
+        return pick;
     }
 
     private static void trace(String message) {
@@ -238,13 +267,14 @@ public final class RandomSubreddit {
             String bearer = SafeRedirects.hasHost(original, "oauth.reddit.com") && hasBearer(authorization)
                     ? authorization : null;
             String reddit = bearer == null ? PUBLIC : OAUTH;
-                        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
             Map<String, Candidate> candidates = new LinkedHashMap<>();
             List<String> seeds = redditRand ? List.of() : new ArrayList<>(SEEDS);
             IOException lastFailure = null;
             boolean paging = adult && !redditRand;
             String cursor = null;
-            for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+            int attempts = redditRand ? REDDIT_RAND_ATTEMPTS : ATTEMPTS;
+            for (int attempt = 0; attempt < attempts; attempt++) {
                 try {
                     if (redditRand) {
                         JSONObject reply = fetch(transport, REDDIT_RAND_API + (adult ? 1 : 0), null, null, deadline);
@@ -256,7 +286,10 @@ public final class RandomSubreddit {
                         JSONObject about = fetch(transport, reddit + "/r/" + name + "/about.json?raw_json=1",
                                 bearer, userAgent, deadline).optJSONObject("data");
                         Candidate candidate = candidate(about, adult, false);
-                        if (candidate == null || !name.equalsIgnoreCase(candidate.name)) continue;
+                        if (candidate == null || !name.equalsIgnoreCase(candidate.name)) {
+                            trace("RedditRand pick r/" + name + " rejected: " + describe(about));
+                            continue;
+                        }
                         candidates.putIfAbsent(name.toLowerCase(Locale.ROOT), candidate);
                     } else {
                         // Reddit search can return empty listings for arbitrary two-letter prefixes.
@@ -284,31 +317,22 @@ public final class RandomSubreddit {
                         // Pick from every page of the mature search, not just the first.
                         if (paging) continue;
                     }
-                    String name = pick(candidates, false, adult, transport, reddit, bearer, userAgent, deadline);
-                    if (name != null) return replace(original, match, name);
+                    URI selected = pick(original, match, candidates, false);
+                    if (selected != null) return selected;
                 } catch (IOException failure) {
                     lastFailure = failure;
                     if (failure instanceof HttpFailure && ((HttpFailure) failure).terminal()) break;
                     if (System.nanoTime() >= deadline) break;
                 }
             }
-            String fallback = pick(candidates, true, adult, transport, reddit, bearer, userAgent, deadline);
-            if (fallback != null) return replace(original, match, fallback);
+            URI fallback = pick(original, match, candidates, true);
+            if (fallback != null) return fallback;
             throw new NoEligibleSubreddit(lastFailure);
         }
 
-        /** Selects a candidate; for mature lookups, only one whose newest post Reddit serves as its own. */
-        private String pick(Map<String, Candidate> candidates, boolean allowRepeat, boolean adult, Transport transport,
-                            String reddit, String bearer, String userAgent, long deadline)
-                throws IOException, JSONException {
-            for (int check = 0; check < PLACEHOLDER_CHECKS; check++) {
-                String name = select(candidates, allowRepeat);
-                if (name == null || !adult || servesOwnNewestPost(transport, reddit, name, bearer, userAgent, deadline)) {
-                    return name;
-                }
-                candidates.remove(name.toLowerCase(Locale.ROOT));
-            }
-            return null;
+        private URI pick(URI original, Matcher match, Map<String, Candidate> candidates, boolean allowRepeat) {
+            String name = select(candidates, allowRepeat);
+            return name == null ? null : replace(original, match, name);
         }
 
         private synchronized String select(Map<String, Candidate> candidates, boolean allowRepeat) {
@@ -337,17 +361,6 @@ public final class RandomSubreddit {
         return new JSONObject(transport.get(URI.create(url), bearer, userAgent, (int) Math.min(remaining, 2000)));
     }
 
-    private static boolean servesOwnNewestPost(Transport transport, String reddit, String name, String bearer,
-                                               String userAgent, long deadline) throws IOException, JSONException {
-        // Same request Infinity sends for Random NSFW once the alias is rewritten.
-        JSONObject listing = fetch(transport, reddit + "/r/" + name + "/new.json?sort=new&t=all&limit=1&raw_json=1",
-                bearer, userAgent, deadline).optJSONObject("data");
-        JSONArray children = listing == null ? null : listing.optJSONArray("children");
-        JSONObject post = children == null ? null : children.optJSONObject(0);
-        JSONObject data = post == null ? null : post.optJSONObject("data");
-        return data != null && name.equalsIgnoreCase(data.optString("subreddit"));
-    }
-
     private static URI replace(URI original, Matcher alias, String name) {
         String suffix = alias.group(2);
         if (!suffix.toLowerCase(Locale.ROOT).endsWith(".json")) {
@@ -364,10 +377,18 @@ public final class RandomSubreddit {
                 && !name.matches("(?i)random|randnsfw|all|popular|friends|mod");
     }
 
+    /** Summarizes the fields {@link #candidate} checks, for the trace log. */
+    private static String describe(JSONObject data) {
+        if (data == null) return "no community data";
+        return "over18=" + data.opt("over18") + " type=" + data.optString("subreddit_type")
+                + " name=" + data.optString("display_name") + " subscribers=" + data.optInt("subscribers", -1);
+    }
+
     private static Candidate candidate(JSONObject data, boolean adult, boolean restrictSize) {
         if (data == null || !(data.opt("over18") instanceof Boolean)
                 || data.optBoolean("over18") != adult
-                || !"public".equals(data.optString("subreddit_type"))) return null;
+                // Restricted communities only limit who can post; anyone can view them.
+                || !data.optString("subreddit_type").matches("public|restricted")) return null;
         String name = data.optString("display_name");
         int size = data.optInt("subscribers", -1);
         // Mature search results are mostly large communities; a 100k cap left only a few to rotate through.
