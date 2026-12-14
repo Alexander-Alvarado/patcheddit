@@ -64,6 +64,9 @@ public final class RandomSubreddit {
     private static final Pattern LISTING_CURSOR = Pattern.compile("t5_[a-z0-9]{1,16}");
     private static final int TIMEOUT_MS = 5500;
     private static final int ATTEMPTS = 4;
+    // RedditRand's nsfw=1 list includes communities Reddit does not mark over18, so mature lookups need more picks.
+    // Each pick takes about 0.6 s on device; the lookup deadline still bounds the total.
+    private static final int REDDIT_RAND_ATTEMPTS = 10;
     private static final int HISTORY_SIZE = 24;
     private static final int MAX_BYTES = 768 * 1024;
     private static final Resolver RESOLVER = new Resolver(new Random());
@@ -238,13 +241,14 @@ public final class RandomSubreddit {
             String bearer = SafeRedirects.hasHost(original, "oauth.reddit.com") && hasBearer(authorization)
                     ? authorization : null;
             String reddit = bearer == null ? PUBLIC : OAUTH;
-                        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
             Map<String, Candidate> candidates = new LinkedHashMap<>();
             List<String> seeds = redditRand ? List.of() : new ArrayList<>(SEEDS);
             IOException lastFailure = null;
             boolean paging = adult && !redditRand;
             String cursor = null;
-            for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+            int attempts = redditRand ? REDDIT_RAND_ATTEMPTS : ATTEMPTS;
+            for (int attempt = 0; attempt < attempts; attempt++) {
                 try {
                     if (redditRand) {
                         JSONObject reply = fetch(transport, REDDIT_RAND_API + (adult ? 1 : 0), null, null, deadline);
@@ -256,7 +260,10 @@ public final class RandomSubreddit {
                         JSONObject about = fetch(transport, reddit + "/r/" + name + "/about.json?raw_json=1",
                                 bearer, userAgent, deadline).optJSONObject("data");
                         Candidate candidate = candidate(about, adult, false);
-                        if (candidate == null || !name.equalsIgnoreCase(candidate.name)) continue;
+                        if (candidate == null || !name.equalsIgnoreCase(candidate.name)) {
+                            trace("RedditRand pick r/" + name + " rejected: " + describe(about));
+                            continue;
+                        }
                         candidates.putIfAbsent(name.toLowerCase(Locale.ROOT), candidate);
                     } else {
                         // Reddit search can return empty listings for arbitrary two-letter prefixes.
@@ -306,6 +313,7 @@ public final class RandomSubreddit {
                 if (name == null || !adult || servesOwnNewestPost(transport, reddit, name, bearer, userAgent, deadline)) {
                     return name;
                 }
+                trace("Pick r/" + name + " rejected: its newest post is Reddit's placeholder");
                 candidates.remove(name.toLowerCase(Locale.ROOT));
             }
             return null;
@@ -362,6 +370,13 @@ public final class RandomSubreddit {
         // u_ names are user profile pages, not communities.
         return NAME.matcher(name).matches() && !name.regionMatches(true, 0, "u_", 0, 2)
                 && !name.matches("(?i)random|randnsfw|all|popular|friends|mod");
+    }
+
+    /** Summarizes the fields {@link #candidate} checks, for the trace log. */
+    private static String describe(JSONObject data) {
+        if (data == null) return "no community data";
+        return "over18=" + data.opt("over18") + " type=" + data.optString("subreddit_type")
+                + " name=" + data.optString("display_name") + " subscribers=" + data.optInt("subscribers", -1);
     }
 
     private static Candidate candidate(JSONObject data, boolean adult, boolean restrictSize) {

@@ -122,6 +122,22 @@ public class RandomSubredditTest {
     }
 
     @Test
+    public void matureRandomKeepsAskingRedditRandWhenSeveralPicksAreNotMarkedMature() throws Exception {
+        // RedditRand's nsfw=1 list includes communities Reddit does not mark over18; four in a row failed on device.
+        URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
+        int[] calls = {0};
+        URI selected = resolver.rewrite(nsfw, TOKEN, null, true, false, servingOwnPosts((uri, token, agent, timeout) -> {
+            if (uri.getHost().equals("api.redditrand.com")) {
+                calls[0]++;
+                return "{\"url\":\"/r/" + (calls[0] <= 6 ? "Unmarked" + calls[0] : "Mature") + "/\"}";
+            }
+            String name = uri.getPath().split("/")[2];
+            return new JSONObject(Map.of("data", community(name, 500, name.equals("Mature"), "public"))).toString();
+        }));
+        assertEquals("/r/Mature/.json", selected.getPath());
+    }
+
+    @Test
     public void matureRandomPicksFromSeveralPagesOfTheMatureSearchInsteadOfTheSameFew() throws Exception {
         // Relevance-sorted search returns the same first page every time, so one page gave the same few picks.
         URI nsfw = URI.create("https://oauth.reddit.com/r/randnsfw/.json");
